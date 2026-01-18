@@ -1,0 +1,570 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PERSONAL
+  ALUNO
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Objective {
+  HYPERTROPHY
+  WEIGHT_LOSS
+  HEALTH
+  ENDURANCE
+  STRENGTH
+}
+
+enum InjuryType {
+  JOINT
+  MUSCLE
+  TENDON
+  LIGAMENT
+  BONE
+  OTHER
+}
+
+enum Severity {
+  MILD
+  MODERATE
+  SEVERE
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum NotificationType {
+  WORKOUT
+  MEAL
+  FEEDBACK
+  MESSAGE
+  CHANGE
+  SYSTEM
+  NUTRITION
+  EVOLUTION
+}
+
+enum EntityType {
+  EXERCISE
+  WORKOUT
+  NUTRITION_PLAN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(ALUNO)
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  personalTrainer PersonalTrainer?
+  student         Student?
+  sentMessages    Message[]         @relation("SentMessages")
+  receivedMessages Message[]         @relation("ReceivedMessages")
+  comments        Comment[]
+  notifications   Notification[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model PersonalTrainer {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  specialties String?
+  bio         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  students Student[]
+  workouts Workout[]
+  nutritionPlans NutritionPlan[]
+
+  @@index([userId])
+}
+
+model Student {
+  id                String    @id @default(uuid())
+  userId             String    @unique
+  personalTrainerId  String?
+  birthDate          DateTime?
+  height             Float?
+  gender             Gender?
+  objective          Objective?
+  injuries           Json?     // Array of injury descriptions
+  dietaryRestrictions Json?    // Array of dietary restrictions
+  preferences        Json?    // Array of food preferences
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Relations
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personalTrainer   PersonalTrainer? @relation(fields: [personalTrainerId], references: [id])
+  studentInjuries   StudentInjury[]
+  workouts          Workout[]
+  workoutExecutions WorkoutExecution[]
+  workoutFeedbacks WorkoutFeedback[]
+  nutritionPlans    NutritionPlan[]
+  foodConsumptions  FoodConsumption[]
+  physicalEvolutions PhysicalEvolution[]
+  exerciseLoadHistories ExerciseLoadHistory[]
+
+  @@index([userId])
+  @@index([personalTrainerId])
+}
+
+model StudentInjury {
+  id          String     @id @default(uuid())
+  studentId   String
+  injuryType InjuryType
+  bodyPart   String
+  description String?
+  severity   Severity
+  restrictions String?   // JSON with exercise restrictions
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model Exercise {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?  @db.Text
+  biomechanics    String?  @db.Text // JSON with biomechanical details
+  targetMuscles   Json     // Array of muscle groups
+  equipment       String?
+  level           String   // iniciante, intermediario, avancado
+  category        String?  // força, hipertrofia, cardio, mobilidade, equilíbrio, alongamento, pliometria, reabilitação
+  videoUrl        String?
+  images          Json?    // Array of image URLs from wger
+  commonMistakes  Json?    // Array of common mistakes
+  contraindications Json? // Array of contraindications (body parts, conditions)
+  exercisedbId    String?  @unique // Optional: Original ExerciseDB ID
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  similarExercises    ExerciseSimilar[]     @relation("ExerciseSimilar")
+  similarToExercises  ExerciseSimilar[]     @relation("SimilarExercise")
+  substitutions      ExerciseSubstitution[] @relation("ExerciseSubstitution")
+  substituteFor      ExerciseSubstitution[] @relation("SubstituteExercise")
+  workoutExercises   WorkoutExercise[]
+  exerciseLoadHistories ExerciseLoadHistory[]
+
+  @@index([name])
+  @@index([equipment])
+  @@index([level])
+  @@index([category])
+}
+
+model ExerciseSimilar {
+  id              String   @id @default(uuid())
+  exerciseId      String
+  similarExerciseId String
+  similarityScore Float    @default(0)
+
+  // Relations
+  exercise        Exercise @relation("ExerciseSimilar", fields: [exerciseId], references: [id], onDelete: Cascade)
+  similarExercise Exercise @relation("SimilarExercise", fields: [similarExerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseId, similarExerciseId])
+  @@index([exerciseId])
+  @@index([similarExerciseId])
+}
+
+model ExerciseSubstitution {
+  id                String   @id @default(uuid())
+  exerciseId        String
+  substituteExerciseId String
+  reason            String?
+  automatic         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  // Relations
+  exercise          Exercise @relation("ExerciseSubstitution", fields: [exerciseId], references: [id], onDelete: Cascade)
+  substituteExercise Exercise @relation("SubstituteExercise", fields: [substituteExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([exerciseId])
+  @@index([substituteExerciseId])
+}
+
+model Workout {
+  id              String   @id @default(uuid())
+  studentId       String
+  personalTrainerId String
+  name            String
+  description     String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  student         Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  personalTrainer PersonalTrainer @relation(fields: [personalTrainerId], references: [id])
+  workoutDays     WorkoutDay[]
+  workoutFeedbacks WorkoutFeedback[]
+  workoutHistory  WorkoutHistory[]
+
+  @@index([studentId])
+  @@index([personalTrainerId])
+}
+
+model WorkoutDay {
+  id        String   @id @default(uuid())
+  workoutId String
+  dayOfWeek DayOfWeek
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  workout         Workout          @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  workoutExercises WorkoutExercise[]
+
+  @@index([workoutId])
+  @@unique([workoutId, dayOfWeek])
+}
+
+model WorkoutExercise {
+  id          String   @id @default(uuid())
+  workoutDayId String
+  exerciseId  String
+  sets        Int
+  reps        Int
+  weight      Float?
+  restSeconds Int?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  workoutDay        WorkoutDay         @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  exercise          Exercise           @relation(fields: [exerciseId], references: [id])
+  workoutExecutions WorkoutExecution[]
+
+  @@index([workoutDayId])
+  @@index([exerciseId])
+}
+
+model WorkoutExecution {
+  id              String   @id @default(uuid())
+  workoutExerciseId String
+  studentId       String
+  executedAt      DateTime @default(now())
+  setsCompleted   Int
+  repsCompleted   Int
+  weightUsed      Float?
+  rpe             Int?     // Rate of Perceived Exertion (1-10)
+  pain            Boolean  @default(false)
+  observations    String?
+  createdAt       DateTime @default(now())
+
+  // Relations
+  workoutExercise WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  student         Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([workoutExerciseId])
+  @@index([studentId])
+  @@index([executedAt])
+}
+
+model WorkoutFeedback {
+  id              String   @id @default(uuid())
+  workoutId       String
+  studentId       String
+  overallRpe      Int      // Rate of Perceived Exertion geral (1-10)
+  difficulty      Int      // Dificuldade do treino (1-10)
+  pain            Boolean  @default(false)
+  painAreas       Json?    // Array de áreas com dor
+  energy          Int?     // Nível de energia (1-10)
+  motivation      Int?     // Motivação (1-10)
+  observations    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  workout         Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([workoutId, studentId, createdAt])
+  @@index([workoutId])
+  @@index([studentId])
+  @@index([createdAt])
+}
+
+model WorkoutHistory {
+  id          String   @id @default(uuid())
+  workoutId   String
+  changedBy   String   // userId do personal trainer que fez a alteração
+  changeType  String   // 'CREATED', 'UPDATED', 'EXERCISE_ADDED', 'EXERCISE_REMOVED', 'EXERCISE_UPDATED'
+  description String
+  previousData Json?   // Dados anteriores (opcional)
+  newData     Json?    // Novos dados (opcional)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  workout     Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@index([workoutId])
+  @@index([changedBy])
+  @@index([createdAt])
+}
+
+model Food {
+  id              String   @id @default(uuid())
+  name            String
+  caloriesPer100g Float
+  carbsPer100g    Float
+  proteinsPer100g Float
+  fatsPer100g     Float
+  fibersPer100g   Float?   @default(0)
+  unit            String   @default("g")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  mealFoods       MealFood[]
+  foodConsumptions FoodConsumption[]
+
+  @@index([name])
+}
+
+model NutritionPlan {
+  id              String   @id @default(uuid())
+  name            String?
+  studentId       String
+  personalTrainerId String
+  dailyCalories   Float
+  dailyCarbs      Float
+  dailyProteins   Float
+  dailyFats       Float
+  startDate       DateTime
+  endDate         DateTime?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  personalTrainer PersonalTrainer @relation(fields: [personalTrainerId], references: [id])
+  planDays        NutritionPlanDay[]
+  meals           Meal[]
+
+  @@index([studentId])
+  @@index([personalTrainerId])
+  @@index([isActive])
+}
+
+model NutritionPlanDay {
+  id              String   @id @default(uuid())
+  nutritionPlanId String
+  dayOfWeek       DayOfWeek
+  dailyCalories   Float
+  dailyCarbs      Float
+  dailyProteins   Float
+  dailyFats       Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  nutritionPlan   NutritionPlan @relation(fields: [nutritionPlanId], references: [id], onDelete: Cascade)
+
+  @@index([nutritionPlanId])
+  @@unique([nutritionPlanId, dayOfWeek])
+}
+
+model Meal {
+  id              String   @id @default(uuid())
+  nutritionPlanId String
+  name            String
+  mealOrder       Int
+  time            String?  // HH:mm format
+  dayOfWeek       DayOfWeek?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  nutritionPlan   NutritionPlan @relation(fields: [nutritionPlanId], references: [id], onDelete: Cascade)
+  mealFoods       MealFood[]
+  foodConsumptions FoodConsumption[]
+
+  @@index([nutritionPlanId])
+}
+
+model MealFood {
+  id              String   @id @default(uuid())
+  mealId          String
+  foodId          String
+  quantityInGrams Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  meal            Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food            Food     @relation(fields: [foodId], references: [id])
+
+  @@index([mealId])
+  @@index([foodId])
+}
+
+model FoodConsumption {
+  id              String   @id @default(uuid())
+  studentId       String
+  foodId          String
+  quantityInGrams Float
+  mealId          String?
+  consumedAt      DateTime @default(now())
+  isExtra         Boolean  @default(false)
+  isFreeMeal      Boolean  @default(false)
+  replacedFoodId String?
+
+  // Relations
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  food            Food     @relation(fields: [foodId], references: [id])
+  meal            Meal?    @relation(fields: [mealId], references: [id])
+
+  @@index([studentId])
+  @@index([foodId])
+  @@index([consumedAt])
+  @@index([mealId])
+}
+
+model NutritionAdherence {
+  id                  String   @id @default(uuid())
+  studentId           String
+  date                DateTime @db.Date
+  caloriesConsumed    Float    @default(0)
+  carbsConsumed       Float    @default(0)
+  proteinsConsumed    Float    @default(0)
+  fatsConsumed        Float    @default(0)
+  adherencePercentage Float    @default(0)
+  alerts              Json?    // Array of alerts
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([studentId, date])
+  @@index([studentId])
+  @@index([date])
+}
+
+model PhysicalEvolution {
+  id          String   @id @default(uuid())
+  studentId   String
+  weight      Float?
+  measurements Json?   // { arm: 30, chest: 100, waist: 80, hip: 95, thigh: 60, calf: 35 }
+  photos      Json?    // Array of photo URLs
+  photoPrivacy Boolean  @default(false)
+  recordedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([recordedAt])
+}
+
+model ExerciseLoadHistory {
+  id          String   @id @default(uuid())
+  studentId   String
+  exerciseId String
+  weight      Float
+  sets        Int
+  reps        Int
+  volume      Float    // sets * reps * weight
+  recordedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  // Relations
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  exercise    Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@index([studentId])
+  @@index([exerciseId])
+  @@index([recordedAt])
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  senderId  String
+  receiverId String
+  content   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  // Relations
+  sender    User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  User      @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+}
+
+model Comment {
+  id        String     @id @default(uuid())
+  userId    String
+  entityType EntityType
+  entityId  String
+  content   String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // Relations
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+}
+
+model Notification {
+  id        String          @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([readAt])
+  @@index([createdAt])
+}
+
+

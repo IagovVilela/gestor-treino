@@ -1,0 +1,28 @@
+# Docker Compose opcional - MySQL pode ser usado localmente
+# Se preferir usar Docker, descomente o código abaixo e execute: docker-compose up -d
+
+# version: '3.8'
+#
+# services:
+#   mysql:
+#     image: mysql:8.0
+#     container_name: gestor-treino-mysql
+#     restart: always
+#     environment:
+#       MYSQL_ROOT_PASSWORD: rootpassword
+#       MYSQL_DATABASE: gestor_treino
+#       MYSQL_USER: gestor_user
+#       MYSQL_PASSWORD: gestor_password
+#     ports:
+#       - "3306:3306"
+#     volumes:
+#       - mysql_data:/var/lib/mysql
+#     healthcheck:
+#       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+#       interval: 10s
+#       timeout: 5s
+#       retries: 5
+#
+# volumes:
+#   mysql_data:
+

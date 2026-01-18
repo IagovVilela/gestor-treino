@@ -1,0 +1,37 @@
+========================================
+  CONFIGURACAO DO ARQUIVO .env
+========================================
+
+O arquivo .env foi criado automaticamente, mas voce PRECISA configurar:
+
+1. DATABASE_URL - Adicione sua senha do MySQL
+
+   Abra o arquivo: backend\.env
+   
+   Encontre esta linha:
+   DATABASE_URL="mysql://root:@localhost:3306/gestor_treino"
+   
+   Adicione sua senha do MySQL:
+   DATABASE_URL="mysql://root:SUA_SENHA@localhost:3306/gestor_treino"
+   
+   Exemplo:
+   DATABASE_URL="mysql://root:minhasenha123@localhost:3306/gestor_treino"
+
+2. Verifique se o banco de dados existe:
+   
+   Execute no MySQL:
+   CREATE DATABASE gestor_treino CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+3. Os JWT secrets ja foram gerados automaticamente (nao precisa alterar)
+
+========================================
+  APOS CONFIGURAR, REINICIE O SERVIDOR
+========================================
+
+
+
+
+
+
+
+
